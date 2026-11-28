@@ -4,8 +4,13 @@
  *
  * Four windows exist in the engine (`prebid`, `ability`, `repair`,
  * `handLimit`); each panel is self-contained so the decision can be made
- * without leaving the dialog. The dialog is a forced step — it has no close
- * button because the game cannot proceed until it is answered.
+ * without leaving the dialog: the mission windows carry a MissionRunSummary
+ * (name, phase chain with every drawn card, in-flight crew/support) above
+ * their pickers. The dialog is a forced step — it has no close button because
+ * the game cannot proceed until it is answered.
+ *
+ * When a window move ends the mission chain, the dismissible MissionRecapModal
+ * opens on top (captured at the dispatch, so undo/redo never re-triggers it).
  */
 
 import { useState } from 'react';
@@ -18,9 +23,11 @@ import {
   repairPaymentValue,
   validateMove,
 } from '../../engine';
-import type { Card, CardId, GameState } from '../../engine';
+import type { Card, CardId, GameState, MissionRecap } from '../../engine';
 import { Badge, Button, CardPicker, CardTile, Modal, type CardChoice } from '../ui';
 import { useGameSession, useGameState } from '../useGameSession';
+import { MissionRecapModal } from './MissionRecapModal';
+import { MissionRunSummary } from './MissionRunSummary';
 
 /** One selectable instance: hand/in-play/pool entries may repeat a row id. */
 function instances(state: GameState, ids: readonly { key: string; id: CardId }[]): CardChoice[] {
@@ -86,7 +93,7 @@ function useToggleList(cap?: number) {
 
 // ---------------------------------------------------------------------------
 
-function PrebidStep({ phaseIndex }: { phaseIndex: number }) {
+function PrebidStep({ phaseIndex, onSettled }: { phaseIndex: number; onSettled: (next: GameState) => void }) {
   const session = useGameSession();
   const { state } = useGameState();
   const equipment = useToggleList();
@@ -101,8 +108,10 @@ function PrebidStep({ phaseIndex }: { phaseIndex: number }) {
   const reason = validateMove(state, { t: 'resolvePhase', prebid, boost }) ?? undefined;
 
   return (
-    <Modal eyebrow={`Phase ${phaseIndex + 1}`} title="Pre-bid before the draw">
+    <Modal eyebrow={`Phase ${phaseIndex + 1}`} title="Pre-bid before the draw" maxWidth="xl">
       <div className="flex flex-col gap-4">
+        <MissionRunSummary state={state} />
+
         <p className="text-micro text-ink-soft">
           Commit equipment now to add its strength to this phase check, and hold Bonus cards to add
           &#8968;s/2&#8969;. Nothing committed is fine too — the fate card is drawn either way.
@@ -146,6 +155,7 @@ function PrebidStep({ phaseIndex }: { phaseIndex: number }) {
             disabledReason={reason}
             onClick={() => {
               session.dispatch({ t: 'resolvePhase', prebid, boost });
+              onSettled(session.getState().state);
               equipment.reset();
               bonus.reset();
             }}
@@ -158,7 +168,17 @@ function PrebidStep({ phaseIndex }: { phaseIndex: number }) {
   );
 }
 
-function AbilityStep({ phaseIndex, canKraft, canReroll }: { phaseIndex: number; canKraft: boolean; canReroll: boolean }) {
+function AbilityStep({
+  phaseIndex,
+  canKraft,
+  canReroll,
+  onSettled,
+}: {
+  phaseIndex: number;
+  canKraft: boolean;
+  canReroll: boolean;
+  onSettled: (next: GameState) => void;
+}) {
   const session = useGameSession();
   const { state } = useGameState();
   const mission = state.mission;
@@ -171,8 +191,10 @@ function AbilityStep({ phaseIndex, canKraft, canReroll }: { phaseIndex: number; 
   const kraft = mission ? kraftAmount(state, mission) : 0;
 
   return (
-    <Modal eyebrow={`Phase ${phaseIndex + 1}`} title={`${phase ?? 'Phase'} — the check failed`}>
+    <Modal eyebrow={`Phase ${phaseIndex + 1}`} title={`${phase ?? 'Phase'} — the check failed`} maxWidth="xl">
       <div className="flex flex-col gap-4">
+        <MissionRunSummary state={state} />
+
         <div className="flex flex-wrap items-center gap-3">
           {mission?.drawnCard ? <CardTile card={cardById(state.content, mission.drawnCard)} className="w-32" /> : null}
           <div>
@@ -194,7 +216,10 @@ function AbilityStep({ phaseIndex, canKraft, canReroll }: { phaseIndex: number; 
             variant="gold"
             icon="star"
             disabledReason={canKraft ? undefined : 'Kraft is not available'}
-            onClick={() => session.dispatch({ t: 'resolveAbility', use: 'kraft' })}
+            onClick={() => {
+              session.dispatch({ t: 'resolveAbility', use: 'kraft' });
+              onSettled(session.getState().state);
+            }}
           >
             Use Kraft (+{kraft})
           </Button>
@@ -202,11 +227,20 @@ function AbilityStep({ phaseIndex, canKraft, canReroll }: { phaseIndex: number; 
             variant="gold"
             icon="dice"
             disabledReason={canReroll ? undefined : 'the Kranz reroll is not available'}
-            onClick={() => session.dispatch({ t: 'resolveAbility', use: 'reroll' })}
+            onClick={() => {
+              session.dispatch({ t: 'resolveAbility', use: 'reroll' });
+              onSettled(session.getState().state);
+            }}
           >
             Reroll the draw
           </Button>
-          <Button variant="secondary" onClick={() => session.dispatch({ t: 'resolveAbility' })}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              session.dispatch({ t: 'resolveAbility' });
+              onSettled(session.getState().state);
+            }}
+          >
             Continue without help
           </Button>
         </div>
@@ -219,10 +253,12 @@ function RepairStep({
   phaseIndex,
   outcome,
   cost,
+  onSettled,
 }: {
   phaseIndex: number;
   outcome: 'minor' | 'major';
   cost: number;
+  onSettled: (next: GameState) => void;
 }) {
   const session = useGameSession();
   const { state } = useGameState();
@@ -234,8 +270,14 @@ function RepairStep({
   const canPay = value >= cost;
 
   return (
-    <Modal eyebrow={`Phase ${phaseIndex + 1}`} title={`${outcome === 'major' ? 'Major' : 'Minor'} failure — repair window`}>
+    <Modal
+      eyebrow={`Phase ${phaseIndex + 1}`}
+      title={`${outcome === 'major' ? 'Major' : 'Minor'} failure — repair window`}
+      maxWidth="xl"
+    >
       <div className="flex flex-col gap-4">
+        <MissionRunSummary state={state} />
+
         <p className="text-micro text-ink-soft">
           Spend cards worth <strong>{cost}</strong> repair points to salvage the phase and continue the chain.
           Declining (or underpaying) fails the mission with nothing spent.
@@ -260,6 +302,7 @@ function RepairStep({
             disabledReason={canPay ? undefined : `not enough repair value (${value} of ${cost})`}
             onClick={() => {
               session.dispatch({ t: 'payRepair', cards: chosen });
+              onSettled(session.getState().state);
               picks.reset();
             }}
           >
@@ -269,6 +312,7 @@ function RepairStep({
             variant="danger"
             onClick={() => {
               session.dispatch({ t: 'payRepair', cards: [] });
+              onSettled(session.getState().state);
               picks.reset();
             }}
           >
@@ -319,23 +363,41 @@ function HandLimitStep({ excess }: { excess: number }) {
 
 export function PendingWindow() {
   const { state } = useGameState();
+  const [recap, setRecap] = useState<MissionRecap | null>(null);
   const pending = state.pending;
-  if (!pending) return null;
 
-  switch (pending.kind) {
-    case 'prebid':
-      return <PrebidStep phaseIndex={pending.phaseIndex} />;
-    case 'ability':
-      return (
+  // Runs after a step panel's move applied. The recap is captured here (never
+  // on undo/redo — those bypass the steps) and suppressed at a game ending,
+  // where the forced GameOverModal carries the score and the seed.
+  const settle = (next: GameState) => {
+    if (next.lastMission && next.lastMission !== state.lastMission && next.phase !== 'gameOver') {
+      setRecap(next.lastMission);
+    }
+  };
+
+  return (
+    <>
+      {pending?.kind === 'prebid' ? (
+        <PrebidStep phaseIndex={pending.phaseIndex} onSettled={settle} />
+      ) : null}
+      {pending?.kind === 'ability' ? (
         <AbilityStep
           phaseIndex={pending.phaseIndex}
           canKraft={pending.canKraft}
           canReroll={pending.canReroll}
+          onSettled={settle}
         />
-      );
-    case 'repair':
-      return <RepairStep phaseIndex={pending.phaseIndex} outcome={pending.outcome} cost={pending.cost} />;
-    case 'handLimit':
-      return <HandLimitStep excess={pending.excess} />;
-  }
+      ) : null}
+      {pending?.kind === 'repair' ? (
+        <RepairStep
+          phaseIndex={pending.phaseIndex}
+          outcome={pending.outcome}
+          cost={pending.cost}
+          onSettled={settle}
+        />
+      ) : null}
+      {pending?.kind === 'handLimit' ? <HandLimitStep excess={pending.excess} /> : null}
+      {recap ? <MissionRecapModal recap={recap} onClose={() => setRecap(null)} /> : null}
+    </>
+  );
 }

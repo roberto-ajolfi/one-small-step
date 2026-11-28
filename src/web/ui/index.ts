@@ -7,6 +7,7 @@ export * from './Badge';
 export * from './Button';
 export * from './CardPicker';
 export * from './CardTile';
+export * from './Drawer';
 export * from './format';
 export * from './Icon';
 export * from './Modal';

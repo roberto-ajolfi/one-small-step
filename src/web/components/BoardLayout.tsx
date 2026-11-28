@@ -17,7 +17,6 @@ import { ResourceCounters } from './ResourceCounters';
 import { SovietTrack } from './SovietTrack';
 import { TechTreePanel } from './TechTreePanel';
 import { TurnTracker } from './TurnTracker';
-import { ActionLog } from './ActionLog';
 import { Button } from '../ui';
 import { useGameSession, useGameState } from '../useGameSession';
 
@@ -69,7 +68,6 @@ export function BoardLayout() {
           <TechTreePanel />
           <CrewPool />
           <CampaignLadder />
-          <ActionLog />
         </div>
       </div>
 

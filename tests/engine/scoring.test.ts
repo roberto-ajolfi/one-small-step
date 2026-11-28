@@ -5,11 +5,20 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { newGame, programCompleted, scoreGame } from '../../src/engine';
+import { currentVp, newGame, programCompleted, scoreGame } from '../../src/engine';
 import { TEST_CONTENT } from '../fixtures/content';
 import { finished, withIndex, withVp } from '../helpers/rig';
 
 const base = () => newGame('scoring-test', TEST_CONTENT);
+
+describe('currentVp (running total for the masthead)', () => {
+  it('is the FR10.1 ledger arithmetic at any point in the game', () => {
+    expect(
+      currentVp({ mission: 61, side: 16, program: 10, penaltyFailures: 3, penaltyMilestones: 5 }),
+    ).toBe(61 + 16 + 10 - 3 - 5);
+    expect(currentVp({ mission: 0, side: 0, program: 0, penaltyFailures: 0, penaltyMilestones: 0 })).toBe(0);
+  });
+});
 
 describe('scoreGame (FR10)', () => {
   it('sums the ledger minus penalties (FR10.1)', () => {

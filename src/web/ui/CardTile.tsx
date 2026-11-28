@@ -23,18 +23,36 @@ export interface CardTileProps {
 
 export function CardTile({ card, compact = false, selected = false, footnote, className = '' }: CardTileProps) {
   const suit = suitMeta(card.suit);
+  // Shape cue for the red/black families (grayscale-safe): red suits get a
+  // round filled glyph chip and a solid edge stripe, black suits a square
+  // hollow chip and a double stripe; the Joker stays plain.
+  const chip =
+    suit.family === 'red'
+      ? 'rounded-full bg-patch-red/15'
+      : suit.family === 'black'
+        ? 'rounded-none border border-ink/40'
+        : 'rounded-full border border-ink/30';
+  const stripe = suit.family === 'red' ? 'bg-patch-red' : 'bg-ink';
   return (
     <article
       className={[
-        'flex min-w-0 flex-col gap-1 border bg-paper px-2 py-1.5 text-left',
+        'relative flex min-w-0 flex-col gap-1 border bg-paper py-1.5 pl-3 pr-2 text-left',
         selected ? 'border-patch-navy ring-2 ring-patch-navy' : 'border-ink/25',
         className,
       ].join(' ')}
     >
+      {suit.family === 'other' ? null : (
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 flex w-[3px] flex-col gap-[2px]">
+          <span className={`flex-1 ${stripe}`} />
+          {suit.family === 'black' ? <span className={`flex-1 ${stripe}`} /> : null}
+        </span>
+      )}
       <div className="flex items-baseline justify-between gap-2">
         <span className={`font-display text-base font-bold leading-none ${suit.tint}`}>
           {rankLabel(card)}
-          <span className="text-ink">{suit.symbol}</span>
+          <span className={`mx-0.5 inline-flex items-center justify-center px-1 text-sm ${chip} ${suit.tint}`}>
+            {suit.symbol}
+          </span>
         </span>
         <span className="text-micro uppercase text-ink-faint">{kindLabel(card.kind)}</span>
       </div>

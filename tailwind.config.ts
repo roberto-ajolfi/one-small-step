@@ -32,6 +32,9 @@ export default {
         patch: {
           navy: '#21395C',
           red: '#9E3A2E',
+          // Darker red: keeps the two red suits (H/D) apart while both read
+          // unmistakably "red" against the ink-family suits (S/C).
+          'red-deep': '#6E241B',
           gold: '#B08A3E',
           teal: '#2E5A55',
         },

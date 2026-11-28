@@ -8,6 +8,7 @@
 
 import { useState } from 'react';
 import {
+  ActionLog,
   BoardLayout,
   GameOverModal,
   Header,
@@ -16,6 +17,7 @@ import {
   SaveMenu,
   TuningPanel,
 } from './components';
+import { Drawer } from './ui';
 import { GameSession, parseShareHash } from './store';
 import { SessionContext } from './useGameSession';
 
@@ -28,6 +30,7 @@ function createSession(): GameSession {
 function Shell() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [tuningOpen, setTuningOpen] = useState(false);
 
   return (
@@ -35,6 +38,8 @@ function Shell() {
       <Header
         onSave={() => setSaveOpen(true)}
         onRules={() => setRulesOpen(true)}
+        onToggleLog={() => setLogOpen((open) => !open)}
+        logOpen={logOpen}
         onTuning={() => setTuningOpen(true)}
       />
       <main className="grow print-sheet">
@@ -47,6 +52,16 @@ function Shell() {
 
       {saveOpen ? <SaveMenu onClose={() => setSaveOpen(false)} /> : null}
       {rulesOpen ? <RulesOverlay onClose={() => setRulesOpen(false)} /> : null}
+      {logOpen ? (
+        <Drawer
+          id="action-log-drawer"
+          title="Action log"
+          onClose={() => setLogOpen(false)}
+          returnFocusTo="action-log-toggle"
+        >
+          <ActionLog />
+        </Drawer>
+      ) : null}
       {tuningOpen ? <TuningPanel onClose={() => setTuningOpen(false)} /> : null}
       <PendingWindow />
       <GameOverModal />

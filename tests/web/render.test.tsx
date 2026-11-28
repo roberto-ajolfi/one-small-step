@@ -5,16 +5,29 @@
  * every phase and every pending window goes through React at least once. They
  * also assert the spec §7 a11y contract for icons: every `<button>` must carry
  * visible text or an `aria-label`, so an icon-only control is never nameless.
+ * The masthead (VP badge, action-log toggle), the log drawer, the card
+ * red/black family cues and the two recap popups get their own checks.
  */
 
 import { describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
-import { GameOverModal, PendingWindow } from '../../src/web/components';
+import { cardById, type MissionRecap, type SideMissionAttempt } from '../../src/engine';
+import {
+  ActionLog,
+  GameOverModal,
+  Header,
+  MissionRecapModal,
+  PendingWindow,
+  SideMissionModal,
+} from '../../src/web/components';
 import { BoardLayout } from '../../src/web/components';
+import { CardTile, Drawer } from '../../src/web/ui';
 import { GameSession } from '../../src/web/store';
 import { SessionContext } from '../../src/web/useGameSession';
 import { chooseMove } from '../integration/scripted';
+
+const noop = () => undefined;
 
 const BOARD: ReactNode = (
   <>
@@ -58,7 +71,13 @@ describe('web UI renders', () => {
     for (let step = 0; step < 260; step++) {
       const state = session.getState().state;
       seen.add(`${state.phase}:${state.pending?.kind ?? '-'}`);
-      expect(render(session).length).toBeGreaterThan(200);
+      const html = render(session);
+      expect(html.length).toBeGreaterThan(200);
+      // Mission windows are self-contained: the run summary (name, phase
+      // chain, in-flight crew) renders inside the modal, not only on the board.
+      if (state.pending && state.pending.kind !== 'handLimit') {
+        expect(html, `mission summary in the ${state.pending.kind} window`).toContain('Mission run:');
+      }
       if (state.phase === 'gameOver') break;
       expect(session.dispatch(chooseMove(state))).toBeNull();
     }
@@ -98,6 +117,98 @@ describe('web UI renders', () => {
     );
     expect(html).toContain('Kraft');
     expect(html).toContain('Reroll');
+    expect(html).toContain('Mission run:'); // the window carries the whole run
+    expect(namelessButtons(html)).toEqual([]);
+  });
+
+  it('renders the masthead with the VP badge and the action-log toggle', () => {
+    const session = new GameSession({}, 'RENDER-7');
+    const html = render(
+      session,
+      <Header onSave={noop} onRules={noop} onToggleLog={noop} logOpen={false} onTuning={noop} />,
+    );
+    expect(html).toContain('Current victory points');
+    expect(html).toMatch(/VP <!-- -->\d+/);
+    expect(html).toContain('id="action-log-toggle"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="action-log-drawer"');
+    expect(namelessButtons(html)).toEqual([]);
+  });
+
+  it('renders the action-log drawer with the log feed and refusal trail', () => {
+    const session = new GameSession({}, 'RENDER-8');
+    expect(session.dispatch({ t: 'payRepair', cards: [] })).not.toBeNull(); // refused → trail
+    const html = render(
+      session,
+      <Drawer id="action-log-drawer" title="Action log" onClose={noop} returnFocusTo="action-log-toggle">
+        <ActionLog />
+      </Drawer>,
+    );
+    expect(html).toContain('id="action-log-drawer"');
+    expect(html).toContain('Action log');
+    expect(html).toContain('Why illegal?');
+    expect(html).toContain('New game (seed RENDER-8)');
+    expect(namelessButtons(html)).toEqual([]);
+  });
+
+  it('encodes the red/black card families with tint and shape cues', () => {
+    const session = new GameSession({}, 'RENDER-9');
+    const content = session.getState().state.content;
+
+    const hearts = render(session, <CardTile card={cardById(content, '2H')} />);
+    expect(hearts).toContain('text-patch-red'); // rank line tint
+    expect(hearts).toContain('rounded-full bg-patch-red/15'); // round filled chip
+    expect(hearts).toContain('bg-patch-red'); // solid edge stripe
+
+    const diamonds = render(session, <CardTile card={cardById(content, '2D')} />);
+    expect(diamonds).toContain('text-patch-red-deep');
+
+    const spades = render(session, <CardTile card={cardById(content, '2S')} />);
+    expect(spades).toContain('rounded-none border border-ink/40'); // square hollow chip
+    expect(spades).not.toContain('bg-patch-red/15');
+  });
+
+  it('renders the side-mission outcome popup with the drawn card', () => {
+    const session = new GameSession({}, 'RENDER-10');
+    const failure: SideMissionAttempt = {
+      drawnCard: '2H',
+      total: 2,
+      difficulty: 4,
+      margin: -2,
+      outcome: 'failure',
+      vpDelta: -1,
+    };
+    const html = render(session, <SideMissionModal ace="AH" attempt={failure} onClose={noop} />);
+    expect(html).toContain('Side mission');
+    expect(html).toContain('Failure');
+    expect(html).toContain('fate draw');
+    expect(html).toContain('margin -2');
+    expect(namelessButtons(html)).toEqual([]);
+
+    const success: SideMissionAttempt = { ...failure, outcome: 'success', vpDelta: 2, margin: 1, perk: 'AH' };
+    const won = render(session, <SideMissionModal ace="AH" attempt={success} onClose={noop} />);
+    expect(won).toContain('Perk:');
+    expect(won).toMatch(/\+<!-- -->2/); // "+2 VP" badge (SSR text-node boundary)
+  });
+
+  it('renders the mission recap popup over the finished run', () => {
+    const session = new GameSession({}, 'RENDER-11');
+    const recap: MissionRecap = {
+      missionId: 'freedom-7',
+      crew: ['5H'],
+      supportTechs: ['KS'],
+      results: [
+        { phase: 'booster', drawnCard: '2H', total: 5, difficulty: 4, margin: 1, outcome: 'success', repairPaid: [] },
+      ],
+      outcome: 'success',
+      vpDelta: 2,
+      programBonus: 0,
+    };
+    const html = render(session, <MissionRecapModal recap={recap} onClose={noop} />);
+    expect(html).toContain('Mission recap');
+    expect(html).toContain('Mission success');
+    expect(html).toContain('not yet resolved'); // the rest of the chain
+    expect(namelessButtons(html)).toEqual([]);
   });
 
   it('gives every button an accessible name', () => {

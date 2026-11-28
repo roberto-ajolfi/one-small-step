@@ -4,23 +4,33 @@
  *
  * The suit legend mirrors the printable kit (page 1): ♥ Person · ♠ Equipment ·
  * ♦ Bonus · ♣ Extra Action · Aces Side Mission · Jokers News Event.
+ *
+ * Suits are grouped into the classic red (♥ ♦) and black (♠ ♣) families with
+ * deliberately far-apart tints, plus a glyph-chip/edge-stripe shape cue in
+ * CardTile, so red vs black cards are distinguishable at a glance (and the
+ * symbols + text still carry every fact on their own).
  */
 
 import type { Ability, Card, CardKind, Suit } from '../../engine';
+
+/** Red vs black playing-card family; 'other' is the Joker. */
+export type SuitFamily = 'red' | 'black' | 'other';
 
 export interface SuitMeta {
   /** Unicode suit symbol — the colourblind-safe half of the encoding. */
   symbol: string;
   /** Decorative tint (Tailwind class); never the only carrier of meaning. */
   tint: string;
+  /** Playing-card family driving the chip/edge-stripe shape cue. */
+  family: SuitFamily;
 }
 
 const SUITS: Record<Suit, SuitMeta> = {
-  H: { symbol: '\u2665', tint: 'text-patch-red' }, // ♥
-  D: { symbol: '\u2666', tint: 'text-patch-gold' }, // ♦
-  S: { symbol: '\u2664', tint: 'text-patch-navy' }, // ♠
-  C: { symbol: '\u2663', tint: 'text-patch-teal' }, // ♣
-  JOKER: { symbol: '\u2605', tint: 'text-ink' }, // ★
+  H: { symbol: '\u2665', tint: 'text-patch-red', family: 'red' }, // ♥
+  D: { symbol: '\u2666', tint: 'text-patch-red-deep', family: 'red' }, // ♦
+  S: { symbol: '\u2664', tint: 'text-ink', family: 'black' }, // ♠
+  C: { symbol: '\u2663', tint: 'text-ink-soft', family: 'black' }, // ♣
+  JOKER: { symbol: '\u2605', tint: 'text-ink', family: 'other' }, // ★
 };
 
 export function suitMeta(suit: Suit): SuitMeta {

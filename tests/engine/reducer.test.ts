@@ -229,6 +229,12 @@ describe('mission chain (FR5, rulings 3/5/9/29)', () => {
     expect(s.phase).toBe('draw');
     expect(s.turn).toBe(2);
     expect(s.mission).toBeUndefined();
+    // The recap popup bookkeeping keeps the whole run after mission clear.
+    expect(s.lastMission?.missionId).toBe('freedom-7');
+    expect(s.lastMission?.outcome).toBe('success');
+    expect(s.lastMission?.results).toHaveLength(4);
+    expect(s.lastMission?.vpDelta).toBe(2);
+    expect(s.lastMission?.programBonus).toBe(0);
     assertInvariants(s);
   });
 
@@ -249,6 +255,20 @@ describe('mission chain (FR5, rulings 3/5/9/29)', () => {
     expect(failed.crewPool['3H']).toEqual({ state: 'injured', launchesLeft: 2 });
     expect(failed.mission).toBeUndefined();
     expect(failed.phase).toBe('draw');
+    // The recap's last row is the synthesized failing phase (the repair window
+    // declined before recordResult could run).
+    expect(failed.lastMission?.missionId).toBe('apollo-11');
+    expect(failed.lastMission?.outcome).toBe('failure');
+    expect(failed.lastMission?.vpDelta).toBe(-1);
+    expect(failed.lastMission?.crew).toEqual(['2H', '3H', '4H']);
+    expect(failed.lastMission?.results).toHaveLength(1);
+    expect(failed.lastMission?.results[0]).toMatchObject({
+      total: 6,
+      difficulty: 8,
+      margin: -2,
+      outcome: 'minor',
+      repairPaid: [],
+    });
   });
 
   it('paying repair in full salvages the phase and continues the chain (ruling 5)', () => {
@@ -473,6 +493,7 @@ describe('side missions (FR7, rulings 11/15/16/22/25)', () => {
     expect(s.vp.side).toBe(2);
     expect(s.perks).toContain('AH');
     expect(s.sideMissions['AH'].status).toBe('flown');
+    expect(s.sideMissions['AH'].lastAttempt).toMatchObject({ outcome: 'success', vpDelta: 2, perk: 'AH' });
     expect(s.discard).toContain('AH');
     expect(s.discard).toContain('2S');
   });
@@ -482,7 +503,20 @@ describe('side missions (FR7, rulings 11/15/16/22/25)', () => {
     s = hands(s, ['AH']);
     s = deckTop(s, '2H'); // drawn rank 2 < 4
     s = apply(s, { t: 'flySideMission', ace: 'AH' });
-    expect(s.sideMissions['AH']).toEqual({ status: 'open', fails: 1 });
+    // The attempt bookkeeping feeds the web recap popup (drawn card + outcome).
+    expect(s.sideMissions['AH']).toEqual({
+      status: 'open',
+      fails: 1,
+      lastAttempt: {
+        drawnCard: '2H',
+        total: 2,
+        difficulty: 4,
+        margin: -2,
+        outcome: 'failure',
+        vpDelta: -1,
+        perk: undefined,
+      },
+    });
     expect(s.vp.penaltyFailures).toBe(1); // ruling 11
     expect(s.soviet.position).toBe(1);
     expect(s.discard).toContain('AH');

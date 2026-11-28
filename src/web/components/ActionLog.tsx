@@ -4,9 +4,12 @@
  * Two feeds: the engine's `state.log`, and the "why illegal?" trail of refused
  * actions recorded by the store (spec §7: illegal moves are disabled with a
  * reason string, never silently swallowed).
+ *
+ * Rendered inside the action-log Drawer (toggled from the masthead), so this is
+ * just the feed: the drawer chrome owns the title and close control.
  */
 
-import { Badge, Icon, Panel } from '../ui';
+import { Badge, Icon } from '../ui';
 import { useGameState } from '../useGameSession';
 
 const KIND_TONE = {
@@ -24,7 +27,7 @@ export function ActionLog() {
   const lastRefusal = refusals[refusals.length - 1];
 
   return (
-    <Panel title="Action log" collapsible defaultOpen={false}>
+    <>
       {lastRefusal ? (
         <p className="flex items-start gap-2 border-b border-patch-red/40 bg-patch-red/10 px-3 py-2 text-micro text-patch-red">
           <Icon name="alert" size={14} />
@@ -34,7 +37,7 @@ export function ActionLog() {
         </p>
       ) : null}
 
-      <ol className="max-h-80 overflow-y-auto px-3 py-2">
+      <ol className="grow overflow-y-auto px-3 py-2">
         {entries.map((entry, index) => (
           <li key={`${entry.turn}-${index}`} className="flex items-baseline gap-2 border-b border-ink/10 py-1 last:border-0">
             <Badge tone={KIND_TONE[entry.kind]} srLabel={`Turn ${entry.turn}`}>
@@ -44,6 +47,6 @@ export function ActionLog() {
           </li>
         ))}
       </ol>
-    </Panel>
+    </>
   );
 }

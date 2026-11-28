@@ -36,10 +36,45 @@ export interface MissionStatus {
   failCount: number;
 }
 
-/** Side-mission record: `fails` drives the flat +1 retry penalty (FR7.1). */
+/**
+ * Side-mission record: `fails` drives the flat +1 retry penalty (FR7.1).
+ * `lastAttempt` is the resolution bookkeeping for the web recap popup — the
+ * drawn fate card and outcome otherwise only exist in the log text.
+ */
 export interface SideMissionStatus {
   status: 'open' | 'flown';
   fails: number;
+  lastAttempt?: SideMissionAttempt;
+}
+
+/** One resolved side-mission attempt (FR7.1 numbers, kept for the recap popup). */
+export interface SideMissionAttempt {
+  drawnCard: CardId;
+  total: number;
+  difficulty: number;
+  margin: number;
+  outcome: 'success' | 'failure';
+  /** Net VP delta of the attempt: +sideMissionVp, or −1 failure penalty. */
+  vpDelta: number;
+  /** Perk earned on success (the ace's id), else absent. */
+  perk?: PerkId;
+}
+
+/**
+ * Recap of a finished mission run — kept when `mission` is cleared so the web
+ * UI can show every phase (drawn cards included) after the fact.
+ */
+export interface MissionRecap {
+  missionId: MissionId;
+  crew: CardId[];
+  supportTechs: CardId[];
+  /** One row per resolved phase; on failure the failing phase is the last row. */
+  results: PhaseResult[];
+  outcome: 'success' | 'failure';
+  /** VP delta of the outcome: +def.vp on success, −1 on failure. */
+  vpDelta: number;
+  /** Program completion bonus awarded on the final mission of a program. */
+  programBonus: number;
 }
 
 /** One recorded phase resolution (spec §4.1 PhaseResolution sketch). */
@@ -148,6 +183,8 @@ export interface GameState {
   readonly pending?: PendingDecision;
   readonly pendingLaunch?: PendingLaunch;
   readonly mission?: ActiveMission;
+  /** Recap of the last finished mission run (web recap popup; see MissionRecap). */
+  readonly lastMission?: MissionRecap;
   /** Per-turn-limited dev discounts already consumed this turn (e.g. Hamilton). */
   readonly devDiscountsUsedThisTurn: CardId[];
   readonly log: LogEntry[];

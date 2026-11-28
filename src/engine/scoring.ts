@@ -9,6 +9,7 @@
 
 import type { GameState } from './state';
 import type { GameResult } from './state';
+import type { VpLedger } from './state';
 import type { Program } from './content';
 
 /** Named tier per ending + score band (FR10.2). */
@@ -18,9 +19,13 @@ export interface ScoreResult {
   result: GameResult;
 }
 
-/** Total of the current VP ledger before penalties. */
-function grossVp(state: GameState): number {
-  return state.vp.mission + state.vp.side + state.vp.program;
+/**
+ * Running total of the VP ledger at any point in the game (FR10.1):
+ * mission + side + program − failure penalties − milestone bites.
+ * The web masthead shows this mid-game; scoreGame finalizes it at an ending.
+ */
+export function currentVp(vp: VpLedger): number {
+  return vp.mission + vp.side + vp.program - vp.penaltyFailures - vp.penaltyMilestones;
 }
 
 /**
@@ -39,8 +44,7 @@ export function scoreGame(state: GameState): ScoreResult {
     return { vp: 0, tier: 'Total Loss', result };
   }
 
-  const vp =
-    grossVp(state) - state.vp.penaltyFailures - state.vp.penaltyMilestones;
+  const vp = currentVp(state.vp);
   const thresholds = state.content.tuning.tierThresholds;
 
   if (result === 'moon') {

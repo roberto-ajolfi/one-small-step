@@ -34,7 +34,7 @@ import {
   spendFromHandOrPlay,
   spendFromPlay,
 } from './state';
-import type { GameState, Mutable } from './state';
+import type { GameState, Mutable, SideMissionAttempt } from './state';
 import type { Move } from './moves';
 import { assertInvariants } from './invariants';
 
@@ -236,12 +236,22 @@ function handleFlySideMission(
   const record = draft.sideMissions[ace] ?? { status: 'open' as const, fails: 0 };
   const difficulty = sideMissionDifficulty(draft as GameState, record.fails);
   const total = sideMissionTotal(draft as GameState, drawn, prebid, boost);
+  const success = total >= difficulty;
+  const attempt: SideMissionAttempt = {
+    drawnCard: drawn,
+    total,
+    difficulty,
+    margin: total - difficulty,
+    outcome: success ? 'success' : 'failure',
+    vpDelta: success ? draft.content.tuning.sideMissionVp : -1,
+    perk: success ? ace : undefined,
+  };
 
-  if (total >= difficulty) {
+  if (success) {
     draft.vp = { ...draft.vp, side: draft.vp.side + draft.content.tuning.sideMissionVp };
     draft.sideMissions = {
       ...draft.sideMissions,
-      [ace]: { status: 'flown', fails: record.fails },
+      [ace]: { status: 'flown', fails: record.fails, lastAttempt: attempt },
     };
     if (!draft.perks.includes(ace)) {
       draft.perks = [...draft.perks, ace];
@@ -253,7 +263,10 @@ function handleFlySideMission(
       `Side mission ${ace}: ${total} vs ${difficulty} — success +${draft.content.tuning.sideMissionVp} VP`,
     );
   } else {
-    draft.sideMissions = { ...draft.sideMissions, [ace]: { ...record, fails: record.fails + 1 } };
+    draft.sideMissions = {
+      ...draft.sideMissions,
+      [ace]: { ...record, fails: record.fails + 1, lastAttempt: attempt },
+    };
     draft.vp = { ...draft.vp, penaltyFailures: draft.vp.penaltyFailures + 1 };
     advanceSoviet(draft, draft.content.tuning.sovietPushSideMission, 'side mission failure');
     appendLog(draft, 'mission', `Side mission ${ace}: ${total} vs ${difficulty} — failure`);

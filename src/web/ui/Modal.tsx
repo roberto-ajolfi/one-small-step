@@ -4,9 +4,15 @@
  * Focus moves into the dialog on open and is trapped while it is up; Escape
  * only closes dialogs that pass `onClose`, so a forced step panel (pending
  * windows, game over) cannot be dismissed by accident.
+ *
+ * The overlay portals to `<body>`: an ancestor with `backdrop-filter`/
+ * `transform` (the sticky hand bar, the masthead) becomes the containing
+ * block for `position: fixed` and would clip the dialog to its box. Server
+ * rendering (the test suite) has no document — it renders inline.
  */
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './Button';
 
 const FOCUSABLE =
@@ -61,7 +67,7 @@ export function Modal({ title, eyebrow, onClose, maxWidth = 'md', children }: Mo
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  return (
+  const dialog = (
     <div
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/60 p-3 sm:p-6"
       onMouseDown={onClose ? (event) => event.target === event.currentTarget && onClose() : undefined}
@@ -87,4 +93,8 @@ export function Modal({ title, eyebrow, onClose, maxWidth = 'md', children }: Mo
       </div>
     </div>
   );
+
+  // Escape the DOM of any blur/transform ancestor (see the header comment);
+  // the test suite renders through renderToString, where there is no document.
+  return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body);
 }

@@ -9,9 +9,10 @@
 
 import { useState } from 'react';
 import { cardById, moneyValue, rdValue, validateMove } from '../../engine';
-import type { Card, Mode } from '../../engine';
+import type { Card, CardId, Mode, SideMissionAttempt } from '../../engine';
 import { Badge, Button, CardButton, Panel, cardIdentity, cardName } from '../ui';
 import { useGameSession, useGameState } from '../useGameSession';
+import { SideMissionModal } from './SideMissionModal';
 
 const MODES: { mode: Mode; label: (card: Card) => string; icon: 'coin' | 'flask' | 'play' }[] = [
   { mode: 'money', label: (card) => `Cash $${moneyValue(card.s)}`, icon: 'coin' },
@@ -23,6 +24,9 @@ export function HandFan() {
   const session = useGameSession();
   const { state } = useGameState();
   const [selected, setSelected] = useState<string | null>(null);
+  // The outcome popup for the last flown side mission (captured at dispatch,
+  // so undo/redo never re-triggers it).
+  const [sideRecap, setSideRecap] = useState<{ ace: CardId; attempt: SideMissionAttempt } | null>(null);
   const reserved = new Set(state.pendingLaunch?.reservedPrebid ?? []);
   const card = selected ? cardById(state.content, selected) : null;
 
@@ -30,7 +34,8 @@ export function HandFan() {
   const selectable = selected !== null && state.hand.includes(selected);
 
   return (
-    <Panel title="Hand" note={`${state.hand.length} card(s)`}>
+    <>
+      <Panel title="Hand" note={`${state.hand.length} card(s)`}>
       {selectable && card ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-ink/20 bg-paper-edge/30 p-3">
           <div className="min-w-0 grow">
@@ -44,7 +49,11 @@ export function HandFan() {
               icon="rocket"
               disabledReason={validateMove(state, { t: 'flySideMission', ace: card.id }) ?? undefined}
               onClick={() => {
-                session.dispatch({ t: 'flySideMission', ace: card.id });
+                const reason = session.dispatch({ t: 'flySideMission', ace: card.id });
+                if (reason === null) {
+                  const attempt = session.getState().state.sideMissions[card.id]?.lastAttempt;
+                  if (attempt) setSideRecap({ ace: card.id, attempt });
+                }
                 setSelected(null);
               }}
             >
@@ -101,7 +110,15 @@ export function HandFan() {
           hand until the mission pre-bid resolves.
         </p>
       )}
-    </Panel>
+      </Panel>
+      {sideRecap ? (
+        <SideMissionModal
+          ace={sideRecap.ace}
+          attempt={sideRecap.attempt}
+          onClose={() => setSideRecap(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

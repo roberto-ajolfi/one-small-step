@@ -166,12 +166,22 @@ function missionSuccess(draft: Mutable<GameState>): void {
   draft.campaign = { index: idx + 1, status };
   draft.vp = { ...draft.vp, mission: draft.vp.mission + def.vp };
 
+  let programBonus = 0;
   if (finalMissionOfProgram(draft.content, def.program)?.id === def.id) {
-    const bonus = draft.content.tuning.programBonuses[def.program];
-    draft.vp = { ...draft.vp, program: draft.vp.program + bonus };
-    appendLog(draft, 'mission', `${def.program} program complete: +${bonus} VP`);
+    programBonus = draft.content.tuning.programBonuses[def.program];
+    draft.vp = { ...draft.vp, program: draft.vp.program + programBonus };
+    appendLog(draft, 'mission', `${def.program} program complete: +${programBonus} VP`);
   }
 
+  draft.lastMission = {
+    missionId: def.id,
+    crew: [...mission.crew],
+    supportTechs: [...mission.supportTechs],
+    results: [...mission.results],
+    outcome: 'success',
+    vpDelta: def.vp,
+    programBonus,
+  };
   draft.mission = undefined;
   draft.pending = undefined;
   appendLog(draft, 'mission', `${def.name} succeeds: +${def.vp} VP`);
@@ -188,6 +198,35 @@ function missionFailure(draft: Mutable<GameState>): void {
   const mission = draft.mission;
   if (!mission) throw new Error('no mission in flight');
   const def = missionById(draft.content, mission.missionId);
+
+  // Recap first, while the in-flight numbers still reflect this attempt: the
+  // failing phase never reached recordResult (the repair window declined), so
+  // synthesize its row. Must precede the failCount bump below — the retry
+  // penalty would otherwise contaminate the recorded difficulty.
+  const results = [...mission.results];
+  if (mission.drawnCard !== undefined) {
+    const total = currentTotal(draft as GameState);
+    const difficulty = currentDifficulty(draft as GameState);
+    results.push({
+      phase: def.chain[mission.phaseIndex],
+      drawnCard: mission.drawnCard,
+      total,
+      difficulty,
+      margin: total - difficulty,
+      outcome: currentOutcome(draft as GameState) === 'major' ? 'major' : 'minor',
+      repairPaid: [],
+    });
+  }
+  draft.lastMission = {
+    missionId: def.id,
+    crew: [...mission.crew],
+    supportTechs: [...mission.supportTechs],
+    results,
+    outcome: 'failure',
+    vpDelta: -1,
+    programBonus: 0,
+  };
+
   const idx = draft.campaign.index;
   const status = [...draft.campaign.status];
   status[idx] = { ...status[idx], state: 'pending', failCount: status[idx].failCount + 1 };

@@ -71,7 +71,12 @@ export function MissionPanel() {
           </div>
         </div>
 
-        <PhaseChain state={state} mission={mission} active={active} />
+        <PhaseChain
+          state={state}
+          mission={mission}
+          results={active?.results}
+          current={active ? { index: active.phaseIndex, drawnCard: active.drawnCard } : undefined}
+        />
 
         {active ? (
           <div className="border border-ink/20 bg-paper-edge/20 p-3">

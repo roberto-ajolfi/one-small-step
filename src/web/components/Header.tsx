@@ -10,16 +10,20 @@
 
 import { useEffect, useState } from 'react';
 import { Badge, Button, Icon, Tooltip } from '../ui';
+import { currentVp } from '../../engine';
 import { shareUrl } from '../store';
 import { useGameSession, useGameState } from '../useGameSession';
 
 export interface HeaderProps {
   onSave: () => void;
   onRules: () => void;
+  /** Toggles the action-log drawer (open state feeds `aria-expanded`). */
+  onToggleLog: () => void;
+  logOpen: boolean;
   onTuning: () => void;
 }
 
-export function Header({ onSave, onRules, onTuning }: HeaderProps) {
+export function Header({ onSave, onRules, onToggleLog, logOpen, onTuning }: HeaderProps) {
   const session = useGameSession();
   const { state, canUndo, canRedo, overrides } = useGameState();
   const [seed, setSeed] = useState(state.seed);
@@ -57,6 +61,13 @@ export function Header({ onSave, onRules, onTuning }: HeaderProps) {
             <Badge tone="navy" srLabel="Current turn">
               <Icon name="clock" size={12} /> Turn {state.turn} of {state.content.tuning.turnsPerYear * 10}
             </Badge>
+            <Tooltip
+              label={`Missions ${state.vp.mission} · Side ${state.vp.side} · Program ${state.vp.program} · penalties \u2212${state.vp.penaltyFailures + state.vp.penaltyMilestones}`}
+            >
+              <Badge tone="gold" srLabel="Current victory points">
+                <Icon name="trophy" size={12} /> VP {currentVp(state.vp)}
+              </Badge>
+            </Tooltip>
             <Badge tone="muted" srLabel="Game phase">
               {state.phase}
             </Badge>
@@ -122,6 +133,18 @@ export function Header({ onSave, onRules, onTuning }: HeaderProps) {
           <Tooltip label="In-game rules reference">
             <Button size="sm" icon="book" onClick={onRules}>
               Rules
+            </Button>
+          </Tooltip>
+          <Tooltip label={logOpen ? 'Close the action log' : 'Open the action log'}>
+            <Button
+              size="sm"
+              icon="history"
+              id="action-log-toggle"
+              aria-expanded={logOpen}
+              aria-controls="action-log-drawer"
+              onClick={onToggleLog}
+            >
+              Log
             </Button>
           </Tooltip>
           {/* Spec §7: the tuning panel is dev tooling (vite dev / test builds). */}

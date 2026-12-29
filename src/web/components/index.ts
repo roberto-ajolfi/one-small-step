@@ -15,6 +15,7 @@ export * from './DrawPile';
 export * from './GameOverModal';
 export * from './HandFan';
 export * from './Header';
+export * from './MilestoneModal';
 export * from './MissionPanel';
 export * from './MissionRecapModal';
 export * from './PendingWindow';

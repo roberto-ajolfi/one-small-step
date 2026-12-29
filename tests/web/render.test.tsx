@@ -17,9 +17,12 @@ import {
   ActionLog,
   GameOverModal,
   Header,
+  MilestoneModal,
+  MilestonePopups,
   MissionRecapModal,
   PendingWindow,
   SideMissionModal,
+  playModes,
 } from '../../src/web/components';
 import { BoardLayout } from '../../src/web/components';
 import { CardTile, Drawer } from '../../src/web/ui';
@@ -189,6 +192,42 @@ describe('web UI renders', () => {
     const won = render(session, <SideMissionModal ace="AH" attempt={success} onClose={noop} />);
     expect(won).toContain('Perk:');
     expect(won).toMatch(/\+<!-- -->2/); // "+2 VP" badge (SSR text-node boundary)
+
+    const repeat: SideMissionAttempt = { ...success, perk: undefined };
+    const again = render(session, <SideMissionModal ace="AH" attempt={repeat} onClose={noop} />);
+    expect(again).toContain('Perk already earned');
+  });
+
+  it('offers Cash and Invest on side-mission aces, plus the extra-action label', () => {
+    const session = new GameSession({}, 'RENDER-12');
+    const content = session.getState().state.content;
+    expect(playModes(cardById(content, 'AH')).map((option) => option.mode)).toEqual(['money', 'rd']);
+    const action = cardById(content, '2C');
+    const identity = playModes(action).find((option) => option.mode === 'identity');
+    expect(identity?.label(action)).toContain('+1 action');
+  });
+
+  it('renders the Soviet milestone popup with position, name and VP bite', () => {
+    const session = new GameSession({ drawPerTurn: 0, sovietDrift: 3 }, 'RENDER-13');
+    expect(session.dispatch({ t: 'resolvePhase' })).toBeNull();
+    expect(session.dispatch({ t: 'endTurn' })).toBeNull();
+    const html = render(session, <MilestonePopups />);
+    expect(html).toContain('Soviet Track 3 : Gagarin orbits, VP -1');
+    expect(html).toContain('Continue');
+    expect(namelessButtons(html)).toEqual([]);
+
+    const multi = render(
+      session,
+      <MilestoneModal
+        milestone={{ position: 6, name: 'Titov', vpBite: 1, moneyBite: 3 }}
+        remaining={2}
+        onClose={noop}
+      />,
+    );
+    expect(multi).toContain('Soviet Track 6 : Titov, VP -1');
+    expect(multi).toContain('Budget bite: -$3 Money');
+    expect(multi).toContain('1 of 2');
+    expect(multi).toContain('Next milestone');
   });
 
   it('renders the mission recap popup over the finished run', () => {

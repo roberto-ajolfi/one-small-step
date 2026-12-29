@@ -22,6 +22,7 @@ import {
   type Tuning,
 } from '../engine';
 import { loadContent, parseOrThrow, tuningSchema } from '../data';
+import { milestoneName } from './milestones';
 import { SAVE_VERSION, parseSave, serializeSave, tuningHash, type SaveGame } from './save';
 
 // ---------------------------------------------------------------------------
@@ -70,6 +71,15 @@ export interface Refusal {
   text: string;
 }
 
+/** One Soviet milestone reached during a dispatch, queued for the popup. */
+export interface MilestonePopup {
+  position: number;
+  name: string;
+  vpBite: number;
+  /** Money bite applied on this milestone (0 when this space has none). */
+  moneyBite: number;
+}
+
 /** Metadata shown on a save slot (slot storage is internal, not the spec format). */
 export interface SaveSlot {
   id: string;
@@ -86,6 +96,7 @@ export interface SessionSnapshot {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly refusals: readonly Refusal[];
+  readonly milestonePopups: readonly MilestonePopup[];
   readonly overrides: TuningOverrides;
   readonly slots: readonly SaveSlot[];
 }
@@ -101,6 +112,29 @@ const SNAPSHOT_EVERY = 10;
 
 const needsCheckpoint = (prev: GameState, next: GameState): boolean =>
   next.moves.length % SNAPSHOT_EVERY === 0 || next.turn !== prev.turn;
+
+/**
+ * Milestones newly bitten between two states. `soviet.maxPosition` only moves
+ * forward, so a Soyuz relief push that re-crosses a milestone does not re-fire.
+ */
+function crossedMilestones(prev: GameState, next: GameState): MilestonePopup[] {
+  const start = prev.soviet.maxPosition;
+  const end = next.soviet.maxPosition;
+  if (end <= start) return [];
+  const t = next.content.tuning;
+  if (t.milestoneEvery <= 0) return [];
+  const popups: MilestonePopup[] = [];
+  const first = (Math.floor(start / t.milestoneEvery) + 1) * t.milestoneEvery;
+  for (let m = first; m <= end && m <= t.sovietTrackLength; m += t.milestoneEvery) {
+    popups.push({
+      position: m,
+      name: milestoneName(m),
+      vpBite: t.milestoneVpBite,
+      moneyBite: t.moneyBiteEvery > 0 && m % t.moneyBiteEvery === 0 ? t.milestoneMoneyBite : 0,
+    });
+  }
+  return popups;
+}
 
 /** A shareable seed for a fresh game (the seed is an input, not game randomness). */
 export function randomSeed(): string {
@@ -129,6 +163,7 @@ export class GameSession {
   private checkpoints: Checkpoint[];
   private redoMoves: Move[];
   private refusals: Refusal[];
+  private milestonePopups: MilestonePopup[] = [];
   private slots: SaveSlot[];
   private listeners = new Set<() => void>();
   private cache: SessionSnapshot;
@@ -173,9 +208,18 @@ export class GameSession {
     }
     this.current = next;
     this.redoMoves = [];
+    const crossed = crossedMilestones(prev, next);
+    if (crossed.length > 0) this.milestonePopups = [...this.milestonePopups, ...crossed];
     this.recordCheckpoint(prev);
     this.commit();
     return null;
+  }
+
+  /** Closes the front milestone popup and advances to the next crossed one. */
+  dismissMilestone(): void {
+    if (this.milestonePopups.length === 0) return;
+    this.milestonePopups = this.milestonePopups.slice(1);
+    this.commit();
   }
 
   /** Restores the previous position; the undone move becomes redoable. */
@@ -189,6 +233,7 @@ export class GameSession {
     this.redoMoves = [...this.redoMoves, cur.moves[target]];
     this.checkpoints = this.checkpoints.filter((c) => c.at <= target);
     this.current = state;
+    this.milestonePopups = [];
     this.commit();
   }
 
@@ -197,6 +242,7 @@ export class GameSession {
     const move = this.redoMoves[this.redoMoves.length - 1];
     if (!move) return;
     const prev = this.current;
+    this.milestonePopups = [];
     try {
       this.current = apply(prev, move);
     } catch (error) {
@@ -216,6 +262,7 @@ export class GameSession {
     this.checkpoints = [{ at: 0, state: this.current }];
     this.redoMoves = [];
     this.refusals = [];
+    this.milestonePopups = [];
     syncUrl(this.current.seed, this.overrides);
     this.commit();
   }
@@ -271,6 +318,7 @@ export class GameSession {
     }
     this.redoMoves = [];
     this.refusals = [];
+    this.milestonePopups = [];
     syncUrl(this.current.seed, this.overrides);
     this.commit();
     return null;
@@ -370,6 +418,7 @@ export class GameSession {
       canUndo: this.current.moves.length > 0,
       canRedo: this.redoMoves.length > 0,
       refusals: this.refusals,
+      milestonePopups: this.milestonePopups,
       overrides: this.overrides,
       slots: this.slots,
     };

@@ -9,22 +9,7 @@
 
 import { Badge, Icon, Panel } from '../ui';
 import { useGameState } from '../useGameSession';
-
-/** Milestone names keyed by track space (kit page 2 "Soviet Track"). */
-export const MILESTONES: readonly { space: number; name: string }[] = [
-  { space: 3, name: 'Gagarin orbits' },
-  { space: 6, name: 'Titov' },
-  { space: 9, name: 'Tereshkova' },
-  { space: 12, name: 'Leonov spacewalk' },
-  { space: 15, name: 'Voskhod' },
-  { space: 18, name: 'Luna 9' },
-  { space: 21, name: 'Zond flyby' },
-  { space: 24, name: 'Soyuz docking' },
-  { space: 27, name: 'Luna 16' },
-  { space: 30, name: 'Lunokhod' },
-  { space: 33, name: 'Soviet lunar orbit' },
-  { space: 36, name: 'Soviet moon landing' },
-];
+import { MILESTONES } from '../milestones';
 
 export function SovietTrack() {
   const { state } = useGameState();

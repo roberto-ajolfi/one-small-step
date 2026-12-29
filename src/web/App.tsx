@@ -12,6 +12,7 @@ import {
   BoardLayout,
   GameOverModal,
   Header,
+  MilestonePopups,
   PendingWindow,
   RulesOverlay,
   SaveMenu,
@@ -64,6 +65,7 @@ function Shell() {
       ) : null}
       {tuningOpen ? <TuningPanel onClose={() => setTuningOpen(false)} /> : null}
       <PendingWindow />
+      <MilestonePopups />
       <GameOverModal />
     </div>
   );

@@ -150,7 +150,7 @@ function handlePlayCard(draft: Mutable<GameState>, card: string, mode: string): 
   // Extra action: costs 1 action and refunds 1 → net-free play, +1 total play.
   draft.actionsLeft += 1;
   draft.discard = [...draft.discard, card];
-  appendLog(draft, 'action', `Extra action from ${card}`);
+  appendLog(draft, 'action', `Extra action from ${card} — +1 action (cost refunded)`);
 }
 
 function handleDevelopTech(draft: Mutable<GameState>, tech: string): void {
@@ -237,6 +237,8 @@ function handleFlySideMission(
   const difficulty = sideMissionDifficulty(draft as GameState, record.fails);
   const total = sideMissionTotal(draft as GameState, drawn, prebid, boost);
   const success = total >= difficulty;
+  // Anti-stacking (FR7.3): a repeat success grants VP, not a second perk.
+  const earnsPerk = success && !draft.perks.includes(ace);
   const attempt: SideMissionAttempt = {
     drawnCard: drawn,
     total,
@@ -244,7 +246,7 @@ function handleFlySideMission(
     margin: total - difficulty,
     outcome: success ? 'success' : 'failure',
     vpDelta: success ? draft.content.tuning.sideMissionVp : -1,
-    perk: success ? ace : undefined,
+    perk: earnsPerk ? ace : undefined,
   };
 
   if (success) {
@@ -253,7 +255,7 @@ function handleFlySideMission(
       ...draft.sideMissions,
       [ace]: { status: 'flown', fails: record.fails, lastAttempt: attempt },
     };
-    if (!draft.perks.includes(ace)) {
+    if (earnsPerk) {
       draft.perks = [...draft.perks, ace];
       appendLog(draft, 'mission', `Side mission ${ace} flown — perk earned`);
     }

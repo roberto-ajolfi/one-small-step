@@ -89,6 +89,52 @@ describe('GameSession dispatch', () => {
   });
 });
 
+describe('Soviet milestone popups', () => {
+  it('queues one popup per newly reached milestone and dismisses in order', () => {
+    const session = new GameSession({ drawPerTurn: 0, sovietDrift: 6 }, 'MILESTONE-1');
+    expect(session.getState().milestonePopups).toEqual([]);
+    expect(session.dispatch({ t: 'resolvePhase' })).toBeNull(); // draw → actions (no cards drawn)
+    expect(session.dispatch({ t: 'endTurn' })).toBeNull(); // drift +6 crosses 3 and 6
+    expect(session.getState().milestonePopups).toEqual([
+      { position: 3, name: 'Gagarin orbits', vpBite: 1, moneyBite: 0 },
+      { position: 6, name: 'Titov', vpBite: 1, moneyBite: 3 },
+    ]);
+
+    session.dismissMilestone();
+    expect(session.getState().milestonePopups).toEqual([
+      { position: 6, name: 'Titov', vpBite: 1, moneyBite: 3 },
+    ]);
+    session.dismissMilestone();
+    expect(session.getState().milestonePopups).toEqual([]);
+    session.dismissMilestone(); // empty-queue dismiss is a no-op
+    expect(session.getState().milestonePopups).toEqual([]);
+  });
+
+  it('does not re-trigger on undo, redo, load or a new game', () => {
+    const session = new GameSession({ drawPerTurn: 0, sovietDrift: 3 }, 'MILESTONE-2');
+    session.dispatch({ t: 'resolvePhase' });
+    session.dispatch({ t: 'endTurn' });
+    expect(session.getState().milestonePopups).toHaveLength(1);
+    const save = session.encodeSave();
+
+    session.dismissMilestone();
+    session.undo();
+    expect(session.getState().milestonePopups).toEqual([]);
+    session.redo();
+    expect(session.getState().milestonePopups).toEqual([]);
+    expect(session.loadSave(save)).toBeNull();
+    expect(session.getState().milestonePopups).toEqual([]);
+    session.newGame('FRESH-SEED');
+    expect(session.getState().milestonePopups).toEqual([]);
+  });
+
+  it('does not queue milestones on refused moves', () => {
+    const session = new GameSession({ drawPerTurn: 0, sovietDrift: 6 }, 'MILESTONE-3');
+    expect(session.dispatch({ t: 'endTurn' })).not.toBeNull(); // illegal in draw phase
+    expect(session.getState().milestonePopups).toEqual([]);
+  });
+});
+
 describe('GameSession undo/redo', () => {
   it('walks back and forward to identical positions', () => {
     const session = new GameSession({}, 'SEED-2');

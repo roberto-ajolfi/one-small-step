@@ -50,7 +50,9 @@ export function SideMissionModal({
               <Badge tone="gold">+{attempt.vpDelta} VP</Badge>
               {attempt.perk && missionCard.sideMission ? (
                 <Badge tone="gold">Perk: {abilityLabel(missionCard.sideMission.perk)}</Badge>
-              ) : null}
+              ) : (
+                <Badge tone="muted">Perk already earned — VP only</Badge>
+              )}
             </>
           ) : (
             <>

@@ -483,6 +483,15 @@ describe('crew pool & timers (FR6, rulings 7/8/21/26)', () => {
 });
 
 describe('side missions (FR7, rulings 11/15/16/22/25)', () => {
+  it('aces keep the universal Money / R&D modes (FR1.3)', () => {
+    let s = hands(actionsState(), ['AH', 'AD']);
+    s = apply(s, { t: 'playCard', card: 'AH', mode: 'money' });
+    expect(s.resources.money).toBe(12);
+    s = apply(s, { t: 'playCard', card: 'AD', mode: 'rd' });
+    expect(s.resources.rd).toBe(6);
+    expect(s.actionsLeft).toBe(1);
+  });
+
   it('a funded flight succeeds: +2 VP, perk earned, ace consumed', () => {
     let s = actionsState();
     s = hands(s, ['AH', '2S']);
@@ -548,6 +557,8 @@ describe('side missions (FR7, rulings 11/15/16/22/25)', () => {
     s = apply(s, { t: 'flySideMission', ace: 'AH', prebid: ['2S'] });
     expect(s.perks.filter((p) => p === 'AH')).toHaveLength(1);
     expect(s.vp.side).toBe(4);
+    expect(s.sideMissions['AH'].lastAttempt).toMatchObject({ outcome: 'success', vpDelta: 2 });
+    expect(s.sideMissions['AH'].lastAttempt?.perk).toBeUndefined();
   });
 
   it('DSN perk never affects side missions (ruling 17)', () => {
